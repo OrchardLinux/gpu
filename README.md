@@ -1,6 +1,6 @@
 # Orchard GPU work
 
-Linux GPU support for Apple's A-series chips (A7-A11), whose GPUs are
+Linux GPU support for Apple's A-series chips, whose GPUs are
 PowerVR Rogue derivatives run by Apple's own firmware, with Apple's own
 shader ISA. This repository holds the research behind it: notes, the
 bring-up guide, and the payloads and tools used on the devices. The
@@ -8,9 +8,8 @@ drivers themselves live upstream of here, in
 [orchard](https://github.com/OrchardLinux/orchard) (kernel, bootloader)
 and [OrchardLinux/mesa](https://github.com/OrchardLinux/mesa) (Vulkan).
 
-The desktop runs on the GPU on the iPad mini 4 and iPod touch 6 (A8), the
-iPad 5 and iPhone 6s Plus (A9), and the iPad 6 and iPad 7 (A10). Every
-device: [Does my device work?](https://github.com/OrchardLinux/orchard/blob/main/docs/compatibility.md#does-my-device-work)
+Which devices run their desktop on the GPU today: the GPU column of
+[Does my device work?](https://github.com/OrchardLinux/orchard/blob/main/docs/compatibility.md#does-my-device-work)
 
 | Chip | Devices | State | Notes |
 |---|---|---|---|
