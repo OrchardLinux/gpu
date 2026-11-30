@@ -1,6 +1,6 @@
 # A7 / iPad Air 1 (J72) progress
 
-This directory records the experimental GPU bring-up of an iPad Air 1 using
+This directory records the GPU bring-up of an iPad Air 1 using
 the existing Orchard and Mesa PowerVR work. It is a progress report, not an
 installation guide or a claim that A7 support is ready for general use.
 
