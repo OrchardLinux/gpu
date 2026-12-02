@@ -1,0 +1,17 @@
+#!/bin/sh
+# A11 GPU: request Fender power state 1, then read the RGX core ID only on ack.
+F=0x204d00000; R=0x204000000
+rd() { devmem "$(printf '0x%x' $(($1)))" 32; }
+echo "before: Fender+0x1000 $(rd $F+0x1000)"
+devmem $((F + 0x1000)) 32 0x11
+i=0; s=0
+while [ $i -lt 500 ]; do
+    s=$(rd $F+0x1000); [ $((s & 0x1f)) -eq 1 ] && break; i=$((i + 1)); done
+echo "after request: Fender+0x1000 $s after $i polls"
+echo "Fender+0x1010 $(rd $F+0x1010)  +0x1014 $(rd $F+0x1014)  +0x2000 $(rd $F+0x2000)"
+if [ $((s & 0x1f)) -ne 1 ]; then echo 'no ack: RGX not read'; else
+    for o in 0x18 0x20 0x0 0x8 0x10; do printf 'RGX+%-5s %s\n' $o "$(rd $R+$o)"; done
+fi
+devmem $((F + 0x1000)) 32 0x10
+i=0; while [ $i -lt 500 ]; do s=$(rd $F+0x1000); [ $((s & 0x1f)) -eq 0 ] && break; i=$((i + 1)); done
+echo "back to state 0: Fender+0x1000 $s after $i polls"

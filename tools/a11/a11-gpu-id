@@ -1,0 +1,26 @@
+#!/bin/sh
+# A11 (T8015) GPU identity, read-only: no register is written.
+# Needs a kernel that keeps ps_gfx and ps_dwi on. Prints each value as soon
+# as it is read, so a fault still leaves the earlier lines behind.
+PMGR_GFX=0x232080338
+PMGR_DWI=0x232080110
+F=0x204d00000   # Fender
+
+r32() { printf '%-26s ' "$1"; devmem "$(printf '0x%x' $(($2)))" 32; }
+
+echo "== power domains"
+grep -E 'gfx|dwi' /sys/kernel/debug/pm_genpd/pm_genpd_summary 2>/dev/null
+r32 'PMGR GFX' $PMGR_GFX
+r32 'PMGR DWI' $PMGR_DWI
+
+echo "== Fender, A10-safe offsets"
+for o in 0x10 0x14 0x1000 0x1004 0x1010 0x1014 0x2000 0x200c 0x2010 0x2014 0x2018 0x201c 0x2020 0x2048; do
+    r32 "Fender+$o" "$F + $o"
+done
+
+echo "== Fender identity (the G10P kext's probe reads, no power request)"
+r32 'Fender+0x4000 (id)' "$F + 0x4000"
+r32 'Fender+0x4008 (dummy)' "$F + 0x4008"
+r32 'Fender+0x4010' "$F + 0x4010"
+r32 'Fender+0x4014' "$F + 0x4014"
+echo "== done"
