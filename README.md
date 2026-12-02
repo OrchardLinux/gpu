@@ -13,7 +13,7 @@ Which devices run their desktop on the GPU today: the GPU column of
 
 | Chip | Devices | State | Notes |
 |---|---|---|---|
-| A7 (S5L8960X) | iPad Air 1 (J72) | G3 path: compute, clear, triangle, Zink/GBM scanout, and a real GPU-rendered Omarchy frame have passed from a storage-fenced RAM boot. True Vulkan attachment `LOAD` preservation is the next hardware gate | [a7/j72/](a7/j72/README.md) |
+| A7 (S5L8960X) | iPad Air 1 (J72) | Experimental G3 path: attachment `LOAD`, compute, clear, triangle, Zink/GBM scanout, and the installed Omarchy desktop pass with clean GPU idle and runtime suspend | [a7/j72/](a7/j72/README.md) |
 | A10 (T8010) | iPad 6 (J71b), iPad 7 (J171) | Hyprland with all effects at 60 fps (Zink on the G9P Vulkan driver) | [a10/](a10/README.md) |
 | A11 (T8015) | iPhone X (D22) | Identity read (Fender+0x4000 = `0x01001000`, G10P B0) and the core powered up and down from Linux; no PowerVR CORE_ID; the GFX coprocessor is not started yet | [a11/](a11/README.md), [tools/a11/](tools/a11/README.md) |
 | A9 (S8000/S8003) | iPad 5 (J71s/J71t/J72s/J72t), iPhone 6s Plus (N66) | labwc desktop and Firefox with hardware WebRender on the GPU; merged in orchard as a powervr backend ([orchard#138](https://github.com/OrchardLinux/orchard/pull/138)) and [OrchardLinux/mesa#8](https://github.com/OrchardLinux/mesa/pull/8); see orchard's [docs/bring-up/gpu/a9-g5p.md](https://github.com/OrchardLinux/orchard/blob/main/docs/bring-up/gpu/a9-g5p.md) | [a9/](a9/README.md) |
