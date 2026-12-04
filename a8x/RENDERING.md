@@ -21,8 +21,8 @@ Follow-up to [FIRMWARE-BOOT.md](FIRMWARE-BOOT.md). Same device (`iPad5,3`, J81, 
 | Display | `adbe` takes the panel over from simpledrm (DART bypass scanout, 64 MiB CMA), GPU frames are PRIME-imported as scanout buffers and flipped at 60.0 Hz (599 flips in 10 s, no missed vblank) |
 | Touch | a touch-driven cube (`apple_z2` evdev, one finger drags, two fingers pinch): about 3.5-4 ms per frame, thousands of frames without error |
 | Hardening | 20000-frame soak, 4 concurrent processes, 6 runtime-suspend cycles, 8 provoked hang/fault cases (each resets the GPU, the next render is correct), a healthy 15000-frame loop beside two faulting processes, 400 sequential runs without a leak. Re-run on the rebased series on 2026-12-04 except the suspend cycles |
-| Mesa | with the A8X device entry, Orchard's Vulkan driver ran 46 of 47 ladder rungs (instance to compute, graphics and image rungs); depth16 fails, vkmark rungs not run |
-| Userspace | NixOS and Orchard's Omarchy A (Arch Linux ARM + labwc) both boot on the Orchard kernel on J81; the Omarchy desktop runs from a disk image served by the Mac (`orchard install --disk`, `orchard launch --disk`), touch and Wi-Fi settings work; it has no GPU yet on the stock kernel |
+| Mesa | with the A8X device entry, Orchard's Vulkan driver ran 46 of 47 rungs of our test ladder; depth16 fails, vkmark rungs not run |
+| Userspace | NixOS and Orchard's Omarchy A (Arch Linux ARM + labwc) both boot on the Orchard kernel on J81; the Omarchy desktop runs from a disk image served by the Mac (`orchard install --disk`, `orchard launch --disk`), touch works and the desktop's Wi-Fi settings screen shows; it has no GPU yet on the stock kernel (Wi-Fi association was not tested there) |
 
 ## Limits and open items
 
