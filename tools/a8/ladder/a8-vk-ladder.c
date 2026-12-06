@@ -1645,6 +1645,76 @@ static void r_loadmulti(uint32_t w, uint32_t h)
    check(&e, rb.p, 1, d);
 }
 
+/* loadchain: the compositor's burst of frames. One CLEAR render, then n LOAD renders, each its own command buffer and
+ * its own vkQueueSubmit with no fence wait in between (the next frame is submitted while the previous one runs), each
+ * redrawing a small moving rectangle by a dynamic scissor over the previous frame's contents; a last LOAD render
+ * reads the target back. Every pixel is checked against the CPU replay. 2026-12-06: the desktop's partial-damage
+ * redraws hang the A8X's fragment job at the first touches, while one LOAD pass, many scissors in one pass and one
+ * submission of several passes all pass. */
+static void r_loadchain(uint32_t w, uint32_t h, int n)
+{
+   pipe_dyn_scissor = 1;
+   struct img t = newtarget(w, h, 0);
+   VkRenderPass rp1 = newrp_ex(0, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_IMAGE_LAYOUT_UNDEFINED,
+                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+   VkRenderPass rpm = newrp_ex(0, VK_ATTACHMENT_LOAD_OP_LOAD, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+   VkRenderPass rpl = newrp_ex(0, VK_ATTACHMENT_LOAD_OP_LOAD, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                               VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+   VkFramebuffer fb = newfb(rp1, &t, NULL);
+   VkPipelineLayout l = newlayout(0);
+   const struct pipe_cfg pc = { SHADER(l_rect_vert), SHADER(l_pc_frag), VIN_CORNER2, 0, 0, l, rp1, w, h };
+   VkPipeline p = newpipe(&pc);
+   struct buf vb = newbuf(sizeof(CORNERS), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+   memcpy(vb.p, CORNERS, sizeof(CORNERS));
+   struct buf rb = newbuf((VkDeviceSize)w * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+   const float c0[4] = { 0.0f, 0.0f, 0.25f, 1.0f }, c1[4] = { 1.0f, 0.25f, 0.0f, 1.0f };
+   const float ra[4] = { -1, -1, 0, 1 }, rfull[4] = { -1, -1, 1, 1 };
+   const VkRect2D whole = { { 0, 0 }, { w, h } };
+   struct expect e = newexpect(w, h, c0);
+   expect_rect(&e, ra, c1);
+   for (int i = 0; i <= n + 1; i++) {
+      VkCommandBuffer cmd = begin(0);
+      VkRect2D sc = whole;
+      float col[4] = { 0 };
+      if (i) {
+         sc = (VkRect2D){ { (int32_t)((i * 97u) % (w - 64)), (int32_t)((i * 61u) % (h - 64)) },
+                          { 48 + (i % 5) * 8, 32 + (i % 3) * 8 } };
+         grid_colour(i % 16, col);
+      }
+      if (i)
+         barrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                 VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                    VK_ACCESS_INPUT_ATTACHMENT_READ_BIT);
+      begin_pass(cmd, !i ? rp1 : i == n + 1 ? rpl : rpm, fb, w, h, c0, 0);
+      vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p);
+      const VkDeviceSize off = 0;
+      vkCmdBindVertexBuffers(cmd, 0, 1, &vb.b, &off);
+      vkCmdSetScissor(cmd, 0, 1, &sc);
+      rect_draw(cmd, l, i ? rfull : ra, i ? col : c1, 0.5f);
+      vkCmdEndRenderPass(cmd);
+      if (i) {
+         for (uint32_t y = sc.offset.y; y < sc.offset.y + sc.extent.height && y < h; y++)
+            for (uint32_t x = sc.offset.x; x < sc.offset.x + sc.extent.width && x < w; x++)
+               bgra(e.px + 4 * ((size_t)y * w + x), col);
+      }
+      if (i == n + 1) {
+         readback(cmd, &t, &rb);
+         end_submit(cmd);
+      } else {
+         CK(vkEndCommandBuffer(cmd));
+         const VkSubmitInfo si = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1,
+                                   .pCommandBuffers = &cmd };
+         step("chain submit %d of %d (no wait)", i + 1, n + 2);
+         CK(vkQueueSubmit(q, 1, &si, VK_NULL_HANDLE));
+      }
+   }
+   char d[96];
+   snprintf(d, sizeof(d), "clear + %d back-to-back LOAD renders (no waits), last wait %.1f ms", n, last_ms);
+   check(&e, rb.p, 1, d);
+}
+
 /* mesh / meshvary: one draw of N triangles at 256x256, N = 1k, 2k, 4k, 8k, 16k, 32k, 64k, each its own submission.
  * The triangles tile the target exactly (32 columns x N/64 rows of cells, two triangles each), so every pixel ends
  * the triangle colour. meshvary adds a vec4 varying per vertex (more parameter memory per vertex, as vkmark's lit
@@ -2788,6 +2858,8 @@ static const struct rung_desc rungs[] = {
    { "load3", "high", "three passes: clear, LOAD, LOAD (a centre box)" },
    { "load750x1334", "high", "load2 at screen size" },
    { "loadscissor", "high", "clear + left half, then a LOAD pass drawing everything clipped by a dynamic scissor (256x256, 50x30+40+40, inside two tiles)" },
+   { "loadchain", "high", "clear + 200 back-to-back LOAD renders, each its own submit with no wait, a moving scissored rectangle, 256x256" },
+   { "loadchainscreen", "highest", "loadchain at the panel size 1536x2048, 200 renders" },
    { "loadmulti", "high", "a LOAD pass with four draws, each clipped by its own dynamic scissor (the compositor's damage list), 256x256" },
    { "loadscissortile", "high", "loadscissor with a tile-aligned 32x32 scissor at 64,64" },
    { "loadscissorscreen", "highest", "loadscissor at the iPad Air 2 panel size (1536x2048), a 200x100 scissor: the compositor's touch redraw" },
@@ -2902,6 +2974,8 @@ int main(int argc, char **argv)
    if (IS("load3")) r_load(64, 64, 3);
    if (IS("load750x1334")) r_load(750, 1334, 2);
    if (IS("loadscissor")) r_loadscissor(256, 256, 40, 40, 50, 30);
+   if (IS("loadchain")) r_loadchain(256, 256, 200);
+   if (IS("loadchainscreen")) r_loadchain(1536, 2048, 200);
    if (IS("loadmulti")) r_loadmulti(256, 256);
    if (IS("loadscissortile")) r_loadscissor(256, 256, 64, 64, 32, 32);
    if (IS("loadscissorscreen")) r_loadscissor(1536, 2048, 500, 900, 200, 100);
