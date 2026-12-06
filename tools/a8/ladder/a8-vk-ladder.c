@@ -1584,6 +1584,67 @@ static void r_loadscissor(uint32_t w, uint32_t h, int32_t sx, int32_t sy, uint32
    check(&e, rb.p, 1, d);
 }
 
+/* loadmulti: the compositor's damage list: a LOAD pass redrawing several damaged rectangles, each draw with its own
+ * scissor (a scissor table with more than one entry), in one render. Pass 1 clears and draws the left half; pass 2
+ * (LOAD) draws the whole target four times, each in its own colour, each clipped to its own rectangle (two of them
+ * overlap: the later draw wins). Every pixel checked. */
+static void r_loadmulti(uint32_t w, uint32_t h)
+{
+   pipe_dyn_scissor = 1;
+   struct img t = newtarget(w, h, 0);
+   VkRenderPass rp1 = newrp_ex(0, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_IMAGE_LAYOUT_UNDEFINED,
+                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+   VkRenderPass rpl = newrp_ex(0, VK_ATTACHMENT_LOAD_OP_LOAD, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                               VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+   VkFramebuffer fb = newfb(rp1, &t, NULL);
+   VkPipelineLayout l = newlayout(0);
+   const struct pipe_cfg pc = { SHADER(l_rect_vert), SHADER(l_pc_frag), VIN_CORNER2, 0, 0, l, rp1, w, h };
+   VkPipeline p = newpipe(&pc);
+   struct buf vb = newbuf(sizeof(CORNERS), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+   memcpy(vb.p, CORNERS, sizeof(CORNERS));
+   struct buf rb = newbuf((VkDeviceSize)w * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+   const float c0[4] = { 0.0f, 0.0f, 0.25f, 1.0f }, c1[4] = { 1.0f, 0.25f, 0.0f, 1.0f };
+   const float cols[4][4] = { { 0.0f, 0.75f, 0.25f, 1.0f }, { 0.75f, 0.75f, 1.0f, 1.0f },
+                              { 1.0f, 1.0f, 0.0f, 1.0f }, { 0.25f, 0.0f, 0.75f, 1.0f } };
+   const float ra[4] = { -1, -1, 0, 1 }, rfull[4] = { -1, -1, 1, 1 };
+   const VkRect2D whole = { { 0, 0 }, { w, h } };
+   const VkRect2D sc[4] = { { { 10, 10 }, { 40, 20 } }, { { 100, 30 }, { 60, 50 } },
+                            { { 120, 50 }, { 70, 30 } }, { { 33, 150 }, { 90, 40 } } };
+   VkCommandBuffer cmd = begin(0);
+   for (int i = 0; i < 2; i++) {
+      begin_pass(cmd, i ? rpl : rp1, fb, w, h, c0, 0);
+      vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p);
+      const VkDeviceSize off = 0;
+      vkCmdBindVertexBuffers(cmd, 0, 1, &vb.b, &off);
+      if (!i) {
+         vkCmdSetScissor(cmd, 0, 1, &whole);
+         rect_draw(cmd, l, ra, c1, 0.5f);
+      } else {
+         for (int k = 0; k < 4; k++) {
+            vkCmdSetScissor(cmd, 0, 1, &sc[k]);
+            rect_draw(cmd, l, rfull, cols[k], 0.5f);
+         }
+      }
+      vkCmdEndRenderPass(cmd);
+      if (!i)
+         barrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                 VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                    VK_ACCESS_INPUT_ATTACHMENT_READ_BIT);
+   }
+   readback(cmd, &t, &rb);
+   end_submit(cmd);
+   struct expect e = newexpect(w, h, c0);
+   expect_rect(&e, ra, c1);
+   for (int k = 0; k < 4; k++)
+      for (uint32_t y = sc[k].offset.y; y < sc[k].offset.y + sc[k].extent.height && y < h; y++)
+         for (uint32_t x = sc[k].offset.x; x < sc[k].offset.x + sc[k].extent.width && x < w; x++)
+            bgra(e.px + 4 * ((size_t)y * w + x), cols[k]);
+   char d[96];
+   snprintf(d, sizeof(d), "a LOAD pass with four draws, four scissors, job %.1f ms", last_ms);
+   check(&e, rb.p, 1, d);
+}
+
 /* mesh / meshvary: one draw of N triangles at 256x256, N = 1k, 2k, 4k, 8k, 16k, 32k, 64k, each its own submission.
  * The triangles tile the target exactly (32 columns x N/64 rows of cells, two triangles each), so every pixel ends
  * the triangle colour. meshvary adds a vec4 varying per vertex (more parameter memory per vertex, as vkmark's lit
@@ -2727,6 +2788,7 @@ static const struct rung_desc rungs[] = {
    { "load3", "high", "three passes: clear, LOAD, LOAD (a centre box)" },
    { "load750x1334", "high", "load2 at screen size" },
    { "loadscissor", "high", "clear + left half, then a LOAD pass drawing everything clipped by a dynamic scissor (256x256, 50x30+40+40, inside two tiles)" },
+   { "loadmulti", "high", "a LOAD pass with four draws, each clipped by its own dynamic scissor (the compositor's damage list), 256x256" },
    { "loadscissortile", "high", "loadscissor with a tile-aligned 32x32 scissor at 64,64" },
    { "loadscissorscreen", "highest", "loadscissor at the iPad Air 2 panel size (1536x2048), a 200x100 scissor: the compositor's touch redraw" },
    { "texdiag", "high", "texnearest with PVR_G5P_TEXDIAG=1: Mesa prints each texture/sampler upload's words and texaddr" },
@@ -2840,6 +2902,7 @@ int main(int argc, char **argv)
    if (IS("load3")) r_load(64, 64, 3);
    if (IS("load750x1334")) r_load(750, 1334, 2);
    if (IS("loadscissor")) r_loadscissor(256, 256, 40, 40, 50, 30);
+   if (IS("loadmulti")) r_loadmulti(256, 256);
    if (IS("loadscissortile")) r_loadscissor(256, 256, 64, 64, 32, 32);
    if (IS("loadscissorscreen")) r_loadscissor(1536, 2048, 500, 900, 200, 100);
    if (IS("rtt")) r_rtt();
