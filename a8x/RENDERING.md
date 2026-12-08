@@ -6,10 +6,10 @@ Follow-up to [FIRMWARE-BOOT.md](FIRMWARE-BOOT.md). Same device (`iPad5,3`, J81, 
 
 | What | Where |
 |---|---|
-| Kernel: the A8X chip, power-up, compute/geometry/fragment jobs and the two accepted firmware loaders (15 commits, on `main` of 5 December) | [OrchardLinux/linux#165](https://github.com/OrchardLinux/linux/pull/165), open, reviewed by the maintainers and updated |
+| Kernel: the A8X chip, power-up, compute/geometry/fragment jobs and the two accepted firmware loaders (15 commits, on `main` of 5 December) | [OrchardLinux/linux#165](https://github.com/OrchardLinux/linux/pull/165), merged on 5 December |
 | Display pipe DT for J81 (adbe + DART bypass + 64 MiB CMA) | [OrchardLinux/linux#166](https://github.com/OrchardLinux/linux/pull/166), merged |
 | Mesa: A8X device-info entry (BVNC 7.5.8.3, 8 clusters) | [OrchardLinux/mesa#56](https://github.com/OrchardLinux/mesa/pull/56), merged |
-| m1n1: the GPU bridge settings from the ADT into `apple,bridge-settings` | [OrchardLinux/m1n1#25](https://github.com/OrchardLinux/m1n1/pull/25), merged (orchard's `boot/m1n1/upstream.lock` still has to move past it; until then `orchard launch --m1n1 FILE`) |
+| m1n1: the GPU bridge settings from the ADT into `apple,bridge-settings` | [OrchardLinux/m1n1#25](https://github.com/OrchardLinux/m1n1/pull/25), merged (in orchard's `boot/m1n1/upstream.lock`) |
 | Test runner, replay generators, stage payload recipe, hardening scripts, results notes | [mattonik/ipad-nixos](https://github.com/mattonik/ipad-nixos): `boot/orchard-stage/`, `research/2026-12-04-j81-*.md`, `research/2026-12-04-j81-omarchy-gpu-results.md` |
 
 ## What works (E)
