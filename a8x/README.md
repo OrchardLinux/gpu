@@ -3,7 +3,7 @@
 This is a field report on GPU work for the iPad Air 2 Wi-Fi (`iPad5,3`, J81,
 Apple A8X/T7001, Imagination PowerVR GXA6850). It records experiments on one
 physical device and offline analysis of Apple kernelcaches through
-26 November 2026. It is not a driver, a device-profile change or a procedure.
+4 December 2026. It is not a driver, a device-profile change or a procedure (the driver is in the kernel PR linked below).
 J81's `gpu = "missing"` in Orchard's
 [`devices/j81/device.toml`](https://github.com/OrchardLinux/orchard/blob/main/devices/j81/device.toml) is unchanged.
 
@@ -13,6 +13,10 @@ layer). The detailed notes are under that repository's
 [`research/`](https://github.com/mattonik/ipad-nixos/tree/main/research)
 directory. The latest results and supporting notes are on the
 [J81 research branch](https://github.com/mattonik/ipad-nixos/blob/j81-dwi-gpu-compare/research/gpu-status.md).
+
+## Update, 4-5 December 2026: the A8X renders, scans out and follows touch
+
+The firmware now runs under Orchard's own driver and the J81 renders shaded, textured and depth-tested 3D, flips GPU buffers to the panel at 60 Hz and runs a touch-driven demo; the kernel series is [OrchardLinux/linux#165](https://github.com/OrchardLinux/linux/pull/165). Details, limits and how to reproduce: [RENDERING.md](RENDERING.md). The earlier sections below are the history that led here and still describe the measurements they were written for.
 
 ## Update, 26 November 2026: Apple's META firmware boots to its alive event under Linux
 
