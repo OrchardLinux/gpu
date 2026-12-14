@@ -14,8 +14,6 @@ jobs:
   build:
     runs-on: macos-15-intel
     timeout-minutes: 15
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -24,7 +22,14 @@ jobs:
         working-directory: tools/a8/ios-capture
         run: |
           xcodebuild -version
-          brew install --force-bottle ldid
+          # Homebrew has no Intel-Mac bottles any more (since September 2026):
+          # `brew install ldid` would build it and its dependencies from
+          # source. Take ldid's own static build (as tools' release.yml does).
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
+          echo "d15baf446b7908b202210f3d852e8ba794c6fba4d7f83fe55f9db89b2a2ff9f6  $RUNNER_TEMP/bin/ldid" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/bin/ldid"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
           sh build.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
